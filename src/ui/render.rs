@@ -11,16 +11,32 @@ use ratatui::{
 use crate::game::{GameMode, GameState};
 use crate::persistence::Scores;
 use crate::utils::colors::link_color_style;
+use std::time::{Duration, Instant};
 
-pub fn render(
-    f: &mut Frame,
-    game_state: &GameState,
-    show_help: bool,
-    show_stats: bool,
-    scores: &Scores,
-    input_buffer: &str,
-) {
+pub struct RenderParams<'a> {
+    pub game_state: &'a GameState,
+    pub show_help: bool,
+    pub show_stats: bool,
+    pub scores: &'a Scores,
+    pub input_buffer: &'a str,
+    pub chain_scroll_x: u16,
+    pub score_animation: Option<&'a ScoreAnimation>,
+}
+
+pub struct ScoreAnimation {
+    pub points: i32,
+    pub start_time: Instant,
+    pub duration: Duration,
+}
+
+pub fn render(f: &mut Frame, params: RenderParams) {
     let size = f.size();
+    let game_state = params.game_state;
+    let show_help = params.show_help;
+    let show_stats = params.show_stats;
+    let scores = params.scores;
+    let input_buffer = params.input_buffer;
+    let chain_scroll_x = params.chain_scroll_x;
 
     // Main layout
     let chunks = Layout::default()
@@ -35,7 +51,7 @@ pub fn render(
         .split(size);
 
     render_header(f, game_state, chunks[0]);
-    render_chain(f, game_state, chunks[1]);
+    render_chain(f, game_state, chunks[1], chain_scroll_x);
     render_status(f, game_state, scores, chunks[2]);
     render_input(f, game_state, input_buffer, chunks[3]);
     render_footer(f, chunks[4]);
@@ -46,6 +62,14 @@ pub fn render(
 
     if show_stats {
         render_stats(f, game_state, scores, size);
+    }
+
+    // Render score animation overlay
+    if let Some(anim) = params.score_animation {
+        let elapsed = anim.start_time.elapsed();
+        if elapsed < anim.duration {
+            render_score_animation(f, size, anim, elapsed);
+        }
     }
 }
 
@@ -72,7 +96,7 @@ fn render_header(f: &mut Frame, game_state: &GameState, area: Rect) {
     f.render_widget(header, area);
 }
 
-fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
+fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, scroll_x: u16) {
     let chain = &game_state.chain;
     let links = chain.links();
 
@@ -87,6 +111,7 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
 
     // Build the chain display with colored links
     let mut spans = Vec::new();
+    let mut score_spans = Vec::new();
     for (i, link) in links.iter().enumerate() {
         let _color_style = link_color_style(link.link_color);
 
@@ -99,13 +124,26 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
                 .add_modifier(Modifier::BOLD),
         ));
 
+        // Add score indicator
+        if link.score != 0 {
+            score_spans.push(Span::styled(
+                format!(" +{}", link.score),
+                Style::default()
+                    .fg(Color::Green)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        } else {
+            score_spans.push(Span::styled("    ", Style::default()));
+        }
+
         // Add separator (except for last)
         if i < links.len() - 1 {
             spans.push(Span::styled(" - ", Style::default().fg(Color::DarkGray)));
+            score_spans.push(Span::styled("     ", Style::default()));
         }
     }
 
-    // Create two-line display: words on top, link letters below
+    // Create three-line display: words on top, link letters middle, scores bottom
     let word_line = Line::from(spans);
 
     // Build link indicator line
@@ -135,13 +173,14 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
     }
 
     let link_line = Line::from(link_spans);
+    let score_line = Line::from(score_spans);
 
-    let chain_text = Text::from(vec![word_line, Line::from(""), link_line]);
+    let chain_text = Text::from(vec![word_line, Line::from(""), link_line, Line::from(""), score_line]);
 
     let chain_para = Paragraph::new(chain_text)
-        .alignment(Alignment::Center)
         .block(Block::default().borders(Borders::ALL).title(" Chain "))
-        .wrap(Wrap { trim: false });
+        .wrap(Wrap { trim: false })
+        .scroll((0, scroll_x));
 
     f.render_widget(chain_para, area);
 }
@@ -172,13 +211,49 @@ fn render_status(f: &mut Frame, game_state: &GameState, _scores: &Scores, area: 
 fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area: Rect) {
     let errors = &game_state.errors;
 
+    let left_letter = game_state.left_letter();
+    let right_letter = game_state.right_letter();
+
     let input_style = if !errors.is_empty() {
         Style::default().fg(Color::Red)
     } else {
         Style::default().fg(Color::Green)
     };
 
-    let input_para = Paragraph::new(format!(" {input_buffer}_"))
+    // Build highlighted input - highlight matching first letter
+    let mut spans = Vec::new();
+    spans.push(Span::raw(" "));
+    
+    if !input_buffer.is_empty() {
+        let first_char = input_buffer.chars().next().unwrap().to_ascii_uppercase();
+        let matches_left = first_char == left_letter;
+        let matches_right = first_char == right_letter;
+        
+        if matches_left || matches_right {
+            let match_color = if matches_left && matches_right {
+                Color::Yellow // Both match (same letter on both ends)
+            } else if matches_left {
+                Color::Cyan // Matches left
+            } else {
+                Color::Magenta // Matches right
+            };
+            
+            spans.push(Span::styled(
+                first_char.to_string(),
+                Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+            ));
+            spans.push(Span::styled(
+                &input_buffer[1..],
+                input_style,
+            ));
+        } else {
+            spans.push(Span::styled(input_buffer, input_style));
+        }
+    }
+    
+    spans.push(Span::styled("_", Style::default().fg(Color::DarkGray)));
+
+    let input_para = Paragraph::new(Line::from(spans))
         .style(input_style)
         .block(
             Block::default()
@@ -192,7 +267,7 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
 
 fn render_footer(f: &mut Frame, area: Rect) {
     let footer = Paragraph::new(
-        " Enter: Submit  |  Tab: Hint  |  H: Help  |  S: Stats  |  R: Restart  |  Q: Quit ",
+        " Enter: Submit  |  Tab: Hint  |  Ctrl+H: Help  |  Ctrl+S: Stats  |  Ctrl+R: Restart  |  ESC: Quit ",
     )
     .style(Style::default().fg(Color::DarkGray))
     .alignment(Alignment::Center)
@@ -214,13 +289,13 @@ fn render_help(f: &mut Frame, area: Rect) {
         ),
         Line::from(""),
         Line::from(" CONTROLS"),
-        Line::from("  Enter     Submit your word"),
-        Line::from("  Tab       Show hint (3 per game)"),
-        Line::from("  H / ?     Show this help"),
-        Line::from("  Q         Quit game"),
-        Line::from("  R         Restart current game"),
-        Line::from("  S         Show statistics"),
-        Line::from("  ← / →     Browse word history"),
+        Line::from("  Enter         Submit your word"),
+        Line::from("  Tab           Show hint (3 per game)"),
+        Line::from("  Ctrl+H        Show this help"),
+        Line::from("  Ctrl+Q        Quit game"),
+        Line::from("  Ctrl+R        Restart current game"),
+        Line::from("  Ctrl+S        Show statistics"),
+        Line::from("  ← / →         Browse word history"),
         Line::from(""),
         Line::from(" SCORING"),
         Line::from("  Length 3-4:    10 pts    Uncommon letters: +5 each"),
@@ -235,9 +310,9 @@ fn render_help(f: &mut Frame, area: Rect) {
         Line::from("  • Right match → placed on RIGHT side"),
         Line::from("  • Same letter on both ends → random placement"),
         Line::from("  • No repeated words"),
-        Line::from("  • Valid English words only (3-15 letters)"),
+        Line::from("  • Valid English words only (3-7 letters)"),
         Line::from(""),
-        Line::from(" Press H, ?, or Esc to close").style(Style::default().fg(Color::DarkGray)),
+        Line::from(" Press Ctrl+H or Esc to close").style(Style::default().fg(Color::DarkGray)),
     ];
 
     let help_para = Paragraph::new(help_text)
@@ -319,4 +394,30 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(popup_layout[1])[1]
+}
+
+fn render_score_animation(f: &mut Frame, area: Rect, anim: &ScoreAnimation, elapsed: Duration) {
+    let progress = elapsed.as_secs_f32() / anim.duration.as_secs_f32();
+    let _y_offset = (progress * 3.0) as u16; // Move up 3 lines
+    let alpha = 1.0 - progress;
+    let color = if alpha > 0.5 {
+        Color::Green
+    } else {
+        Color::Yellow
+    };
+
+    // Position near the chain area (middle-top of screen)
+    let anim_area = Rect {
+        x: area.width.saturating_sub(20) / 2,
+        y: area.height / 3,
+        width: 20,
+        height: 3,
+    };
+
+    let anim_text = format!("+{} pts!", anim.points);
+    let anim_para = Paragraph::new(anim_text)
+        .style(Style::default().fg(color).add_modifier(Modifier::BOLD))
+        .alignment(Alignment::Center);
+
+    f.render_widget(anim_para, anim_area);
 }

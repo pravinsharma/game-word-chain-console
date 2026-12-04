@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind},
+    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::game::{Dictionary, GameMode, GameState, Scorer};
 use crate::persistence::{Config, Scores};
-use crate::ui::render::render;
+use crate::ui::render::{render, ScoreAnimation};
 use crate::AppConfig;
 
 pub struct App {
@@ -29,6 +29,10 @@ pub struct App {
     pub input_buffer: String,
     pub hints_used: usize,
     pub max_hints: usize,
+    pub chain_scroll_x: u16,
+    // Animation state
+    pub last_added_index: Option<usize>,
+    pub score_animation: Option<ScoreAnimation>,
 }
 
 impl App {
@@ -61,32 +65,44 @@ impl App {
             input_buffer: String::new(),
             hints_used: 0,
             max_hints,
+            chain_scroll_x: 0,
+            last_added_index: None,
+            score_animation: None,
         })
     }
 
     pub fn run(&mut self) -> Result<()> {
         loop {
-            // Extract data needed for rendering to avoid borrow conflicts
-            let game_state = &self.game_state;
-            let show_help = self.show_help;
-            let show_stats = self.show_stats;
-            let scores = &self.scores;
+            // Handle animation tick
+            if let Some(anim) = &self.score_animation {
+                if anim.start_time.elapsed() >= anim.duration {
+                    self.score_animation = None;
+                }
+            }
+
+            // Auto-scroll to last added word
+            if let Some(idx) = self.last_added_index {
+                self.auto_scroll_to_index(idx);
+                self.last_added_index = None;
+            }
 
             self.terminal.draw(|f| {
-                render(
-                    f,
-                    game_state,
-                    show_help,
-                    show_stats,
-                    scores,
-                    &self.input_buffer,
-                )
+                use crate::ui::render::RenderParams;
+                render(f, RenderParams {
+                    game_state: &self.game_state,
+                    show_help: self.show_help,
+                    show_stats: self.show_stats,
+                    scores: &self.scores,
+                    input_buffer: &self.input_buffer,
+                    chain_scroll_x: self.chain_scroll_x,
+                    score_animation: self.score_animation.as_ref(),
+                })
             })?;
 
             let timeout = self.tick_rate.saturating_sub(self.last_tick.elapsed());
             if event::poll(timeout)? {
                 if let Event::Key(key) = event::read()? {
-                    if key.kind == KeyEventKind::Press && self.handle_key(key.code)? {
+                    if key.kind == KeyEventKind::Press && self.handle_key(key)? {
                         break;
                     }
                 }
@@ -102,59 +118,60 @@ impl App {
         Ok(())
     }
 
-    fn handle_key(&mut self, key: KeyCode) -> Result<bool> {
+    fn handle_key(&mut self, key: crossterm::event::KeyEvent) -> Result<bool> {
         if self.show_help {
-            match key {
-                KeyCode::Char('h') | KeyCode::Char('?') | KeyCode::Esc => {
-                    self.show_help = false;
-                }
-                _ => {}
+            if key.code == KeyCode::Esc
+                || (key.code == KeyCode::Char('h') && key.modifiers.contains(KeyModifiers::CONTROL))
+            {
+                self.show_help = false;
             }
             return Ok(false);
         }
 
         if self.show_stats {
-            match key {
-                KeyCode::Char('s') | KeyCode::Esc => {
-                    self.show_stats = false;
-                }
-                _ => {}
+            if key.code == KeyCode::Esc
+                || (key.code == KeyCode::Char('s') && key.modifiers.contains(KeyModifiers::CONTROL))
+            {
+                self.show_stats = false;
             }
             return Ok(false);
         }
 
-        match key {
+        match key.code {
             KeyCode::Enter => {
                 self.submit_word()?;
             }
             KeyCode::Tab => {
                 self.use_hint()?;
             }
-            KeyCode::Char('h') | KeyCode::Char('?') => {
-                self.show_help = true;
-            }
-            KeyCode::Char('q') => {
+            KeyCode::Esc => {
                 return Ok(true);
             }
-            KeyCode::Char('r') => {
+            KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.show_help = true;
+            }
+            KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                return Ok(true);
+            }
+            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.restart()?;
             }
-            KeyCode::Char('s') => {
+            KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.show_stats = true;
             }
             KeyCode::Backspace => {
                 self.input_buffer.pop();
             }
             KeyCode::Char(c) => {
-                if c.is_ascii_alphabetic() {
+                if c.is_ascii_alphabetic() && !key.modifiers.contains(KeyModifiers::CONTROL) {
                     self.input_buffer.push(c.to_ascii_uppercase());
                 }
             }
             KeyCode::Left => {
-                // Browse history left
+                self.chain_scroll_x = self.chain_scroll_x.saturating_sub(2);
             }
             KeyCode::Right => {
-                // Browse history right
+                self.chain_scroll_x = self.chain_scroll_x.saturating_add(2);
             }
             _ => {}
         }
@@ -170,9 +187,21 @@ impl App {
         let result = self.game_state.try_add_word(&word, &self.dictionary);
 
         match result {
-            Ok(placement) => {
-                let points = self.scorer.score(&word, &self.game_state.chain, placement);
+            Ok((placement, word_upper)) => {
+                let points = self.scorer.score(&word_upper, &self.game_state.chain, placement);
                 self.game_state.add_score(points);
+                self.game_state.chain.set_last_score(points);
+                
+                // Track the last added word index for auto-scroll
+                self.last_added_index = self.game_state.chain.last_added_index();
+                
+                // Start score animation
+                self.score_animation = Some(ScoreAnimation {
+                    points,
+                    start_time: Instant::now(),
+                    duration: Duration::from_millis(1500),
+                });
+                
                 self.input_buffer.clear();
             }
             Err(e) => {
@@ -208,6 +237,30 @@ impl App {
     fn update(&mut self) -> Result<()> {
         self.game_state.update();
         Ok(())
+    }
+
+    fn auto_scroll_to_index(&mut self, index: usize) {
+        // Estimate character position of the word at index
+        let chain = &self.game_state.chain;
+        let links = chain.links();
+        
+        if index >= links.len() {
+            return;
+        }
+
+        // Calculate approximate x position of the word
+        let mut char_pos = 0;
+        for (i, link) in links.iter().enumerate() {
+            if i == index {
+                break;
+            }
+            char_pos += link.word.len() + 3; // word + " - "
+        }
+
+        // Terminal width - we'll scroll to center the word
+        let terminal_width = 80; // approximate, will use actual in render
+        let target_scroll = char_pos.saturating_sub(terminal_width / 2);
+        self.chain_scroll_x = target_scroll as u16;
     }
 
     fn cleanup(&mut self) -> Result<()> {

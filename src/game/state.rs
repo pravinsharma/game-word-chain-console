@@ -73,7 +73,7 @@ impl GameState {
         &mut self,
         word: &str,
         dictionary: &Dictionary,
-    ) -> Result<Placement, String> {
+    ) -> Result<(Placement, String), String> {
         if word.len() < 3 || word.len() > 15 {
             return Err("Word must be 3-15 letters".to_string());
         }
@@ -95,28 +95,34 @@ impl GameState {
             return Err("Word already used".to_string());
         }
 
-        // Determine placement based on first letter
+        // Determine placement based on first/last letter
         let first = upper.chars().next().unwrap();
+        let last = upper.chars().last().unwrap();
         let left = self.chain.left_letter();
         let right = self.chain.right_letter();
 
-        let requested_placement = if first == left && first != right {
+        // For LEFT placement: word's LAST letter must match chain's LEFT letter
+        // For RIGHT placement: word's FIRST letter must match chain's RIGHT letter
+        let can_place_left = last == left;
+        let can_place_right = first == right;
+
+        let requested_placement = if can_place_left && !can_place_right {
             Placement::Left
-        } else if first == right && first != left {
+        } else if can_place_right && !can_place_left {
             Placement::Right
-        } else if first == left && first == right {
-            // Same letter on both ends - will be random in chain
+        } else if can_place_left && can_place_right {
+            // Both valid - use requested or default to Left
             Placement::Left
         } else {
             return Err(format!(
-                "Word must start with '{left}' (left) or '{right}' (right)"
+                "Word must end with '{left}' (left) or start with '{right}' (right)"
             ));
         };
 
-        let placement = self.chain.try_add(upper.clone(), requested_placement)?;
-        self.used_words.push(upper);
+        let placement = self.chain.try_add(upper.clone(), requested_placement, 0)?;
+        self.used_words.push(upper.clone());
         self.set_turn_start();
-        Ok(placement)
+        Ok((placement, upper))
     }
 
     pub fn add_score(&mut self, points: i32) {
