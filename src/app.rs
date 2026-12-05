@@ -98,7 +98,6 @@ impl App {
                         show_stats: self.show_stats,
                         scores: &self.scores,
                         input_buffer: &self.input_buffer,
-                        chain_scroll_x: self.chain_scroll_x,
                         score_animation: self.score_animation.as_ref(),
                     },
                 )

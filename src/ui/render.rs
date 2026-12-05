@@ -3,8 +3,10 @@
 use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
-    text::{Line, Span, Text},
-    widgets::{Block, Borders, Clear, Paragraph, Wrap},
+    text::{Line, Span},
+    widgets::{
+        Block, Borders, Cell, Clear, Paragraph, Row, Table, Wrap,
+    },
     Frame,
 };
 
@@ -19,7 +21,6 @@ pub struct RenderParams<'a> {
     pub show_stats: bool,
     pub scores: &'a Scores,
     pub input_buffer: &'a str,
-    pub chain_scroll_x: u16,
     pub score_animation: Option<&'a ScoreAnimation>,
 }
 
@@ -36,7 +37,6 @@ pub fn render(f: &mut Frame, params: RenderParams) {
     let show_stats = params.show_stats;
     let scores = params.scores;
     let input_buffer = params.input_buffer;
-    let chain_scroll_x = params.chain_scroll_x;
 
     // Main layout
     let chunks = Layout::default()
@@ -51,7 +51,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
         .split(size);
 
     render_header(f, game_state, chunks[0]);
-    render_chain(f, game_state, chunks[1], chain_scroll_x);
+    render_chain(f, game_state, chunks[1]);
     render_status(f, game_state, scores, chunks[2]);
     render_input(f, game_state, input_buffer, chunks[3]);
     render_footer(f, chunks[4]);
@@ -96,7 +96,7 @@ fn render_header(f: &mut Frame, game_state: &GameState, area: Rect) {
     f.render_widget(header, area);
 }
 
-fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, scroll_x: u16) {
+fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
     let chain = &game_state.chain;
     let links = chain.links();
 
@@ -109,84 +109,82 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, scroll_x: u16
         return;
     }
 
-    // Build the chain display with colored links
-    // We'll create spans for each line, ensuring scores align with words
-    let mut word_spans = Vec::new();
-    let mut score_spans = Vec::new();
-    let mut link_spans = Vec::new();
+    // Build table rows - each word is a row with columns: Word | Link | Score
+    let rows: Vec<Row> = links
+        .iter()
+        .enumerate()
+        .map(|(i, link)| {
+            let color_style = link_color_style(link.link_color);
+            
+            // Determine link indicator
+            let link_text = if i == 0 {
+                format!("{} {}", link.left_letter, link.right_letter)
+            } else {
+                match link.placement {
+                    crate::game::Placement::Left => link.right_letter.to_string(),
+                    crate::game::Placement::Right => link.left_letter.to_string(),
+                }
+            };
 
-    for (i, link) in links.iter().enumerate() {
-        let color_style = link_color_style(link.link_color);
-        let word = link.word.clone();
-        let word_width = word.len();
+            // Score display
+            let score_text = if link.score != 0 {
+                format!("+{}", link.score)
+            } else {
+                String::new()
+            };
 
-        // Add the word
-        word_spans.push(Span::styled(
-            word,
-            Style::default()
-                .fg(Color::White)
-                .bg(Color::Reset)
-                .add_modifier(Modifier::BOLD),
-        ));
+            // Placement indicator
+            let placement_text = if i == 0 {
+                "START".to_string()
+            } else {
+                match link.placement {
+                    crate::game::Placement::Left => "← LEFT".to_string(),
+                    crate::game::Placement::Right => "RIGHT →".to_string(),
+                }
+            };
 
-        // Add score indicator - align under the word
-        let score_text = if link.score != 0 {
-            format!("+{}", link.score)
-        } else {
-            "".to_string()
-        };
-        // Pad score to align with word (right-align under the word)
-        let padded_score = format!("{score_text:>word_width$}");
-        score_spans.push(Span::styled(
-            padded_score,
-            Style::default()
-                .fg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-        ));
+            Row::new(vec![
+                Cell::from(link.word.as_str())
+                    .style(Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
+                Cell::from(link_text)
+                    .style(color_style.add_modifier(Modifier::BOLD)),
+                Cell::from(placement_text)
+                    .style(Style::default().fg(Color::DarkGray)),
+                Cell::from(score_text)
+                    .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
+            ])
+            .height(1)
+        })
+        .collect();
 
-        // Add link indicator
-        let connecting_char = if i == 0 {
-            format!("{} {}", link.left_letter, link.right_letter)
-        } else {
-            match link.placement {
-                crate::game::Placement::Left => link.right_letter.to_string(),
-                crate::game::Placement::Right => link.left_letter.to_string(),
-            }
-        };
-        // Right-align the link letter under the word
-        let padded_link = format!("{connecting_char:>word_width$}");
-        link_spans.push(Span::styled(
-            padded_link,
-            color_style.add_modifier(Modifier::BOLD),
-        ));
+    // Create table with columns: Word | Link Letter | Placement | Score
+    let widths = [
+        Constraint::Min(10),     // Word
+        Constraint::Length(4),   // Link letter
+        Constraint::Length(10),  // Placement
+        Constraint::Length(8),   // Score
+    ];
 
-        // Add separator (except for last)
-        if i < links.len() - 1 {
-            word_spans.push(Span::styled(" - ", Style::default().fg(Color::DarkGray)));
-            score_spans.push(Span::styled("   ", Style::default()));
-            link_spans.push(Span::styled("   ", Style::default()));
-        }
-    }
+    let table = Table::new(rows, widths)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Chain ")
+                .border_style(Style::default().fg(Color::Cyan)),
+        )
+        .column_spacing(2)
+        .header(
+            Row::new(vec![
+                Cell::from("WORD").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Cell::from("LINK").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Cell::from("SIDE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Cell::from("SCORE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            ])
+            .style(Style::default().fg(Color::White))
+        )
+        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD));
 
-    // Create three-line display: words on top, link letters middle, scores bottom
-    let word_line = Line::from(word_spans);
-    let link_line = Line::from(link_spans);
-    let score_line = Line::from(score_spans);
-
-    let chain_text = Text::from(vec![
-        word_line,
-        Line::from(""),
-        link_line,
-        Line::from(""),
-        score_line,
-    ]);
-
-    let chain_para = Paragraph::new(chain_text)
-        .block(Block::default().borders(Borders::ALL).title(" Chain "))
-        .wrap(Wrap { trim: false })
-        .scroll((0, scroll_x));
-
-    f.render_widget(chain_para, area);
+    f.render_widget(table, area);
 }
 
 fn render_status(f: &mut Frame, game_state: &GameState, _scores: &Scores, area: Rect) {

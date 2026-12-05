@@ -894,6 +894,7 @@ childhood
 children
 chill
 chilly
+chime
 chimney
 chin
 Chinese
@@ -1283,8 +1284,10 @@ crate
 crater
 crave
 crawl
+craze
 crazy
 cream
+crease
 create
 creation
 creative
@@ -1300,6 +1303,7 @@ crew
 cricket
 crime
 criminal
+cringe
 crisis
 crisp
 criteria
@@ -1350,6 +1354,7 @@ curriculum
 curry
 curse
 curtain
+curteous
 curve
 cushion
 cusp
