@@ -220,14 +220,17 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
         Style::default().fg(Color::Green)
     };
 
-    // Build highlighted input - highlight matching first letter
+    // Build highlighted input - highlight matching letter based on placement rules
+    // Left placement: word's LAST letter matches chain's LEFT letter
+    // Right placement: word's FIRST letter matches chain's RIGHT letter
     let mut spans = Vec::new();
     spans.push(Span::raw(" "));
     
     if !input_buffer.is_empty() {
         let first_char = input_buffer.chars().next().unwrap().to_ascii_uppercase();
-        let matches_left = first_char == left_letter;
-        let matches_right = first_char == right_letter;
+        let last_char = input_buffer.chars().last().unwrap().to_ascii_uppercase();
+        let matches_left = last_char == left_letter;  // Last letter matches left
+        let matches_right = first_char == right_letter;  // First letter matches right
         
         if matches_left || matches_right {
             let match_color = if matches_left && matches_right {
@@ -238,14 +241,58 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
                 Color::Magenta // Matches right
             };
             
-            spans.push(Span::styled(
-                first_char.to_string(),
-                Style::default().fg(match_color).add_modifier(Modifier::BOLD),
-            ));
-            spans.push(Span::styled(
-                &input_buffer[1..],
-                input_style,
-            ));
+            // Highlight the relevant character
+            if matches_left && matches_right {
+                // Both match - highlight first and last
+                if input_buffer.len() == 1 {
+                    spans.push(Span::styled(
+                        first_char.to_string(),
+                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    ));
+                } else {
+                    spans.push(Span::styled(
+                        first_char.to_string(),
+                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    ));
+                    spans.push(Span::styled(
+                        &input_buffer[1..input_buffer.len()-1],
+                        input_style,
+                    ));
+                    spans.push(Span::styled(
+                        last_char.to_string(),
+                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    ));
+                }
+            } else if matches_left {
+                // Highlight last character for left match
+                if input_buffer.len() == 1 {
+                    spans.push(Span::styled(
+                        first_char.to_string(),
+                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    ));
+                } else {
+                    spans.push(Span::styled(
+                        &input_buffer[..input_buffer.len()-1],
+                        input_style,
+                    ));
+                    spans.push(Span::styled(
+                        last_char.to_string(),
+                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    ));
+                }
+            } else {
+                // Highlight first character for right match
+                spans.push(Span::styled(
+                    first_char.to_string(),
+                    Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                ));
+                if input_buffer.len() > 1 {
+                    spans.push(Span::styled(
+                        &input_buffer[1..],
+                        input_style,
+                    ));
+                }
+            }
         } else {
             spans.push(Span::styled(input_buffer, input_style));
         }
