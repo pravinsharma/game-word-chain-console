@@ -3781,6 +3781,7 @@ paradise
 paragraph
 parallel
 parameter
+parapet
 parasite
 parcel
 pardon
@@ -3946,6 +3947,7 @@ pink
 pint
 pioneer
 pipe
+pipette
 pistol
 pit
 pitch
@@ -4114,6 +4116,8 @@ primary
 primate
 prime
 primitive
+prince
+princess
 principal
 principle
 print

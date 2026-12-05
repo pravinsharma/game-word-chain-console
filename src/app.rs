@@ -4,11 +4,16 @@ use anyhow::Result;
 use crossterm::{
     event::{
         self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
+        MouseEventKind,
     },
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use ratatui::{backend::CrosstermBackend, Terminal};
+use ratatui::{
+    backend::CrosstermBackend,
+    widgets::TableState,
+    Terminal,
+};
 use std::io;
 use std::time::{Duration, Instant};
 
@@ -35,6 +40,8 @@ pub struct App {
     // Animation state
     pub last_added_index: Option<usize>,
     pub score_animation: Option<ScoreAnimation>,
+    // Table state for mouse hover highlighting
+    pub chain_table_state: TableState,
 }
 
 impl App {
@@ -70,6 +77,7 @@ impl App {
             chain_scroll_x: 0,
             last_added_index: None,
             score_animation: None,
+            chain_table_state: TableState::default(),
         })
     }
 
@@ -99,16 +107,23 @@ impl App {
                         scores: &self.scores,
                         input_buffer: &self.input_buffer,
                         score_animation: self.score_animation.as_ref(),
+                        chain_table_state: &mut self.chain_table_state,
                     },
                 )
             })?;
 
             let timeout = self.tick_rate.saturating_sub(self.last_tick.elapsed());
             if event::poll(timeout)? {
-                if let Event::Key(key) = event::read()? {
-                    if key.kind == KeyEventKind::Press && self.handle_key(key)? {
-                        break;
+                match event::read()? {
+                    Event::Key(key) => {
+                        if key.kind == KeyEventKind::Press && self.handle_key(key)? {
+                            break;
+                        }
                     }
+                    Event::Mouse(mouse) => {
+                        self.handle_mouse(mouse);
+                    }
+                    _ => {}
                 }
             }
 
@@ -120,6 +135,28 @@ impl App {
 
         self.cleanup()?;
         Ok(())
+    }
+
+    fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent) {
+        // Only handle mouse move and down events for hover highlighting
+        match mouse.kind {
+            MouseEventKind::Moved | MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
+                // The table is in chunks[1] - we need to check if mouse is over the table area
+                // For simplicity, we'll calculate row based on mouse Y position
+                // Table starts at row 3 (header=3, then chain area starts)
+                // Each row is 1 line height
+                let table_start_y = 4; // header(3) + border(1)
+                let row = mouse.row.saturating_sub(table_start_y);
+                let chain_len = self.game_state.chain.len();
+                
+                if row > 0 && (row as usize) < chain_len {
+                    self.chain_table_state.select(Some(row as usize));
+                } else {
+                    self.chain_table_state.select(None);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn handle_key(&mut self, key: crossterm::event::KeyEvent) -> Result<bool> {

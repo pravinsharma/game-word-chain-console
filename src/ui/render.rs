@@ -13,6 +13,7 @@ use ratatui::{
 use crate::game::{GameMode, GameState};
 use crate::persistence::Scores;
 use crate::utils::colors::link_color_style;
+use ratatui::widgets::TableState;
 use std::time::{Duration, Instant};
 
 pub struct RenderParams<'a> {
@@ -22,6 +23,7 @@ pub struct RenderParams<'a> {
     pub scores: &'a Scores,
     pub input_buffer: &'a str,
     pub score_animation: Option<&'a ScoreAnimation>,
+    pub chain_table_state: &'a mut TableState,
 }
 
 pub struct ScoreAnimation {
@@ -37,6 +39,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
     let show_stats = params.show_stats;
     let scores = params.scores;
     let input_buffer = params.input_buffer;
+    let chain_table_state = params.chain_table_state;
 
     // Main layout
     let chunks = Layout::default()
@@ -52,7 +55,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
         .split(size);
 
     render_header(f, game_state, chunks[0]);
-    render_chain(f, game_state, chunks[1]);
+    render_chain(f, game_state, chunks[1], chain_table_state);
     render_status(f, game_state, scores, chunks[2]);
     render_input(f, game_state, input_buffer, chunks[3]);
     render_errors(f, game_state, chunks[4]);
@@ -98,7 +101,7 @@ fn render_header(f: &mut Frame, game_state: &GameState, area: Rect) {
     f.render_widget(header, area);
 }
 
-fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
+fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: &mut TableState) {
     let chain = &game_state.chain;
     let links = chain.links();
 
@@ -145,6 +148,13 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
                 }
             };
 
+            // Banded row style - alternate background
+            let row_style = if i % 2 == 0 {
+                Style::default().bg(Color::Rgb(30, 30, 40))
+            } else {
+                Style::default().bg(Color::Rgb(20, 20, 30))
+            };
+
             Row::new(vec![
                 Cell::from(link.word.as_str())
                     .style(Style::default().fg(Color::White).add_modifier(Modifier::BOLD)),
@@ -156,6 +166,7 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
                     .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
             ])
             .height(1)
+            .style(row_style)
         })
         .collect();
 
@@ -182,11 +193,12 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect) {
                 Cell::from("SIDE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
                 Cell::from("SCORE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
             ])
-            .style(Style::default().fg(Color::White))
+            .style(Style::default().fg(Color::White).bg(Color::Rgb(40, 40, 50)))
         )
-        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD));
+        .highlight_style(Style::default().bg(Color::Rgb(60, 60, 80)).add_modifier(Modifier::BOLD))
+        .highlight_symbol("► ");
 
-    f.render_widget(table, area);
+    f.render_stateful_widget(table, area, table_state);
 }
 
 fn render_status(f: &mut Frame, game_state: &GameState, _scores: &Scores, area: Rect) {
