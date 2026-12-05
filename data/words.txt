@@ -2466,6 +2466,8 @@ gun
 guru
 guy
 gym
+gymnasium
+gymnastic
 habit
 habitat
 hair
@@ -3546,6 +3548,7 @@ nip
 nipple
 noble
 nobody
+nocturnal
 nod
 noir
 noise
@@ -5507,6 +5510,7 @@ trait
 traitor
 tram
 tramp
+trampoline
 tranquil
 transaction
 transfer

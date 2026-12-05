@@ -205,10 +205,18 @@ impl App {
             }
             KeyCode::Backspace => {
                 self.input_buffer.pop();
+                // Clear errors when user corrects input
+                if !self.game_state.errors.is_empty() {
+                    self.game_state.errors.clear();
+                }
             }
             KeyCode::Char(c) => {
                 if c.is_ascii_alphabetic() && !key.modifiers.contains(KeyModifiers::CONTROL) {
                     self.input_buffer.push(c.to_ascii_uppercase());
+                    // Clear errors when user starts typing new word
+                    if !self.game_state.errors.is_empty() {
+                        self.game_state.errors.clear();
+                    }
                 }
             }
             KeyCode::Left => {
@@ -247,6 +255,9 @@ impl App {
                     start_time: Instant::now(),
                     duration: Duration::from_millis(1500),
                 });
+
+                // Clear errors on successful word submission
+                self.game_state.errors.clear();
 
                 self.input_buffer.clear();
             }
