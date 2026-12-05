@@ -1352,11 +1352,14 @@ curse
 curtain
 curve
 cushion
+cusp
 custody
 custom
 customer
 cut
 cute
+cutler
+cutlery
 cutter
 cutting
 cycle
@@ -1677,6 +1680,7 @@ drawing
 dread
 dream
 dreamer
+drench
 dress
 dressed
 dresser
@@ -1708,7 +1712,9 @@ dumb
 dump
 dune
 during
+dusk
 dust
+duster
 dusty
 dutch
 duty
@@ -2440,9 +2446,11 @@ guess
 guest
 guide
 guideline
+guile
 guilt
 guilty
 guitar
+gulp
 gun
 guru
 guy

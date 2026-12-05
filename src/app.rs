@@ -159,6 +159,9 @@ impl App {
             KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.show_stats = true;
             }
+            KeyCode::Char('l') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.shift_left()?;
+            }
             KeyCode::Backspace => {
                 self.input_buffer.pop();
             }
@@ -223,6 +226,30 @@ impl App {
             self.hints_used += 1;
         } else {
             self.game_state.add_error("No hints available".to_string());
+        }
+        Ok(())
+    }
+
+    fn shift_left(&mut self) -> Result<()> {
+        if !self.game_state.can_shift_left() {
+            self.game_state.add_error("Cannot shift left further".to_string());
+            return Ok(());
+        }
+        
+        let cost = self.game_state.left_shift_cost();
+        if self.game_state.score < cost {
+            self.game_state.add_error(format!("Need {cost} points to shift left"));
+            return Ok(());
+        }
+        
+        match self.game_state.shift_left() {
+            Ok(new_letter) => {
+                self.game_state.add_error(format!("Shifted left to '{new_letter}' (-{cost} pts)"));
+                self.last_added_index = None; // Don't auto-scroll for shift
+            }
+            Err(e) => {
+                self.game_state.add_error(e);
+            }
         }
         Ok(())
     }

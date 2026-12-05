@@ -125,6 +125,25 @@ impl GameState {
         Ok((placement, upper))
     }
 
+    pub fn shift_left(&mut self) -> Result<char, String> {
+        let cost = self.chain.left_shift_cost();
+        if self.score < cost {
+            return Err(format!("Not enough points to shift left (need {cost})"));
+        }
+        let new_letter = self.chain.shift_left()?;
+        self.score -= cost;
+        self.add_error(format!("Shifted left to '{new_letter}' (-{cost} pts)"));
+        Ok(new_letter)
+    }
+
+    pub fn left_shift_cost(&self) -> i32 {
+        self.chain.left_shift_cost()
+    }
+
+    pub fn can_shift_left(&self) -> bool {
+        self.chain.can_shift_left()
+    }
+
     pub fn add_score(&mut self, points: i32) {
         self.score += points;
         if self.score > self.high_score {

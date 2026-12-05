@@ -37,6 +37,9 @@ impl ChainLink {
 pub struct Chain {
     links: Vec<ChainLink>,
     next_color: usize,
+    // Left shift mechanism: allows using subsequent letters of leftmost word
+    left_shift_index: usize,      // Current position in leftmost word (0 = first letter)
+    total_left_shifts: usize,     // Total shifts across game for cost scaling
 }
 
 impl Chain {
@@ -44,6 +47,8 @@ impl Chain {
         let mut chain = Self {
             links: Vec::new(),
             next_color: 0,
+            left_shift_index: 0,
+            total_left_shifts: 0,
         };
         chain.add_start_word(start_word);
         chain
@@ -53,14 +58,49 @@ impl Chain {
         let link = ChainLink::new(word, Placement::Left, self.next_color, 0);
         self.next_color = (self.next_color + 1) % 16;
         self.links.push(link);
+        self.left_shift_index = 0;
     }
 
     pub fn left_letter(&self) -> char {
-        self.links.first().map(|l| l.left_letter).unwrap_or(' ')
+        // If shifted, return the shifted letter; otherwise first letter
+        if let Some(first_link) = self.links.first() {
+            let chars: Vec<char> = first_link.word.chars().collect();
+            if self.left_shift_index < chars.len() {
+                return chars[self.left_shift_index];
+            }
+        }
+        ' '
     }
 
     pub fn right_letter(&self) -> char {
         self.links.last().map(|l| l.right_letter).unwrap_or(' ')
+    }
+
+    pub fn left_shift_cost(&self) -> i32 {
+        // Base cost 25, increases by 50% (rounded down) every 5 shifts
+        // Formula: 25 * (1 + 0.5 * (total_shifts / 5)) = 25 * (2 + total_shifts / 5) / 2
+        // Using integer arithmetic: 25 * (4 + total_shifts / 5) / 4
+        let base = 25;
+        let shift_group = self.total_left_shifts / 5;
+        base * (4 + shift_group as i32) / 4
+    }
+
+    pub fn can_shift_left(&self) -> bool {
+        if let Some(first_link) = self.links.first() {
+            let chars: Vec<char> = first_link.word.chars().collect();
+            self.left_shift_index + 1 < chars.len()
+        } else {
+            false
+        }
+    }
+
+    pub fn shift_left(&mut self) -> Result<char, String> {
+        if !self.can_shift_left() {
+            return Err("Cannot shift left further".to_string());
+        }
+        self.left_shift_index += 1;
+        self.total_left_shifts += 1;
+        Ok(self.left_letter())
     }
 
     pub fn len(&self) -> usize {
@@ -341,5 +381,63 @@ mod tests {
         
         chain.try_add("YAK".to_string(), Placement::Right, 10).unwrap();
         assert_eq!(chain.last_added_index(), Some(2));
+    }
+
+    #[test]
+    fn test_left_shift() {
+        let mut chain = Chain::new("VINE".to_string());
+        // Initial left letter is V
+        assert_eq!(chain.left_letter(), 'V');
+        assert_eq!(chain.left_shift_cost(), 25);
+        
+        // Shift to I (index 1)
+        assert!(chain.can_shift_left());
+        let new_letter = chain.shift_left().unwrap();
+        assert_eq!(new_letter, 'I');
+        assert_eq!(chain.left_letter(), 'I');
+        assert_eq!(chain.left_shift_index, 1);
+        assert_eq!(chain.total_left_shifts, 1);
+        
+        // Shift to N (index 2)
+        assert!(chain.can_shift_left());
+        let new_letter = chain.shift_left().unwrap();
+        assert_eq!(new_letter, 'N');
+        assert_eq!(chain.left_letter(), 'N');
+        assert_eq!(chain.left_shift_index, 2);
+        assert_eq!(chain.total_left_shifts, 2);
+        
+        // Shift to E (index 3)
+        assert!(chain.can_shift_left());
+        let new_letter = chain.shift_left().unwrap();
+        assert_eq!(new_letter, 'E');
+        assert_eq!(chain.left_letter(), 'E');
+        assert_eq!(chain.left_shift_index, 3);
+        assert_eq!(chain.total_left_shifts, 3);
+        
+        // Cannot shift further (at last letter)
+        assert!(!chain.can_shift_left());
+        assert!(chain.shift_left().is_err());
+    }
+
+    #[test]
+    fn test_left_shift_cost_scaling() {
+        let mut chain = Chain::new("VINE".to_string());
+        // First 5 shifts: 25 each
+        assert_eq!(chain.left_shift_cost(), 25);
+        
+        // Simulate 5 shifts
+        chain.total_left_shifts = 5;
+        // 6th shift: 25 * (4 + 1) / 4 = 25 * 5 / 4 = 31 (integer division)
+        assert_eq!(chain.left_shift_cost(), 31);
+        
+        // Simulate 10 shifts
+        chain.total_left_shifts = 10;
+        // 11th shift: 25 * (4 + 2) / 4 = 25 * 6 / 4 = 37
+        assert_eq!(chain.left_shift_cost(), 37);
+        
+        // Simulate 15 shifts
+        chain.total_left_shifts = 15;
+        // 16th shift: 25 * (4 + 3) / 4 = 25 * 7 / 4 = 43
+        assert_eq!(chain.left_shift_cost(), 43);
     }
 }
