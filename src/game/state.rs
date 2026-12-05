@@ -73,7 +73,7 @@ impl GameState {
         &mut self,
         word: &str,
         dictionary: &Dictionary,
-    ) -> Result<(Placement, String), String> {
+    ) -> Result<(Placement, String, usize), String> {
         if word.len() < 3 || word.len() > 15 {
             return Err("Word must be 3-15 letters".to_string());
         }
@@ -119,10 +119,10 @@ impl GameState {
             ));
         };
 
-        let placement = self.chain.try_add(upper.clone(), requested_placement, 0)?;
+        let (placement, added_index) = self.chain.try_add(upper.clone(), requested_placement, 0)?;
         self.used_words.push(upper.clone());
         self.set_turn_start();
-        Ok((placement, upper))
+        Ok((placement, upper, added_index))
     }
 
     pub fn shift_left(&mut self) -> Result<char, String> {

@@ -2,7 +2,9 @@
 
 use anyhow::Result;
 use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
+    },
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -88,15 +90,18 @@ impl App {
 
             self.terminal.draw(|f| {
                 use crate::ui::render::RenderParams;
-                render(f, RenderParams {
-                    game_state: &self.game_state,
-                    show_help: self.show_help,
-                    show_stats: self.show_stats,
-                    scores: &self.scores,
-                    input_buffer: &self.input_buffer,
-                    chain_scroll_x: self.chain_scroll_x,
-                    score_animation: self.score_animation.as_ref(),
-                })
+                render(
+                    f,
+                    RenderParams {
+                        game_state: &self.game_state,
+                        show_help: self.show_help,
+                        show_stats: self.show_stats,
+                        scores: &self.scores,
+                        input_buffer: &self.input_buffer,
+                        chain_scroll_x: self.chain_scroll_x,
+                        score_animation: self.score_animation.as_ref(),
+                    },
+                )
             })?;
 
             let timeout = self.tick_rate.saturating_sub(self.last_tick.elapsed());
@@ -159,7 +164,7 @@ impl App {
             KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.show_stats = true;
             }
-            KeyCode::Char('l') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.shift_left()?;
             }
             KeyCode::Backspace => {
@@ -190,21 +195,23 @@ impl App {
         let result = self.game_state.try_add_word(&word, &self.dictionary);
 
         match result {
-            Ok((placement, word_upper)) => {
-                let points = self.scorer.score(&word_upper, &self.game_state.chain, placement);
+            Ok((placement, word_upper, added_index)) => {
+                let points = self
+                    .scorer
+                    .score(&word_upper, &self.game_state.chain, placement);
                 self.game_state.add_score(points);
-                self.game_state.chain.set_last_score(points);
-                
+                self.game_state.chain.set_score_at(added_index, points);
+
                 // Track the last added word index for auto-scroll
-                self.last_added_index = self.game_state.chain.last_added_index();
-                
+                self.last_added_index = Some(added_index);
+
                 // Start score animation
                 self.score_animation = Some(ScoreAnimation {
                     points,
                     start_time: Instant::now(),
                     duration: Duration::from_millis(1500),
                 });
-                
+
                 self.input_buffer.clear();
             }
             Err(e) => {
@@ -232,19 +239,22 @@ impl App {
 
     fn shift_left(&mut self) -> Result<()> {
         if !self.game_state.can_shift_left() {
-            self.game_state.add_error("Cannot shift left further".to_string());
+            self.game_state
+                .add_error("Cannot shift left further".to_string());
             return Ok(());
         }
-        
+
         let cost = self.game_state.left_shift_cost();
         if self.game_state.score < cost {
-            self.game_state.add_error(format!("Need {cost} points to shift left"));
+            self.game_state
+                .add_error(format!("Need {cost} points to shift left"));
             return Ok(());
         }
-        
+
         match self.game_state.shift_left() {
             Ok(new_letter) => {
-                self.game_state.add_error(format!("Shifted left to '{new_letter}' (-{cost} pts)"));
+                self.game_state
+                    .add_error(format!("Shifted left to '{new_letter}' (-{cost} pts)"));
                 self.last_added_index = None; // Don't auto-scroll for shift
             }
             Err(e) => {
@@ -270,7 +280,7 @@ impl App {
         // Estimate character position of the word at index
         let chain = &self.game_state.chain;
         let links = chain.links();
-        
+
         if index >= links.len() {
             return;
         }
@@ -284,8 +294,8 @@ impl App {
             char_pos += link.word.len() + 3; // word + " - "
         }
 
-        // Terminal width - we'll scroll to center the word
-        let terminal_width = 80; // approximate, will use actual in render
+        // Get actual terminal width
+        let terminal_width = self.terminal.size().map(|r| r.width).unwrap_or(80) as usize;
         let target_scroll = char_pos.saturating_sub(terminal_width / 2);
         self.chain_scroll_x = target_scroll as u16;
     }

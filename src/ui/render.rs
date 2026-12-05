@@ -110,50 +110,42 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, scroll_x: u16
     }
 
     // Build the chain display with colored links
-    let mut spans = Vec::new();
+    // We'll create spans for each line, ensuring scores align with words
+    let mut word_spans = Vec::new();
     let mut score_spans = Vec::new();
+    let mut link_spans = Vec::new();
+
     for (i, link) in links.iter().enumerate() {
-        let _color_style = link_color_style(link.link_color);
+        let color_style = link_color_style(link.link_color);
+        let word = link.word.clone();
+        let word_width = word.len();
 
         // Add the word
-        spans.push(Span::styled(
-            link.word.clone(),
+        word_spans.push(Span::styled(
+            word,
             Style::default()
                 .fg(Color::White)
                 .bg(Color::Reset)
                 .add_modifier(Modifier::BOLD),
         ));
 
-        // Add score indicator
-        if link.score != 0 {
-            score_spans.push(Span::styled(
-                format!(" +{}", link.score),
-                Style::default()
-                    .fg(Color::Green)
-                    .add_modifier(Modifier::BOLD),
-            ));
+        // Add score indicator - align under the word
+        let score_text = if link.score != 0 {
+            format!("+{}", link.score)
         } else {
-            score_spans.push(Span::styled("    ", Style::default()));
-        }
+            "".to_string()
+        };
+        // Pad score to align with word (right-align under the word)
+        let padded_score = format!("{score_text:>word_width$}");
+        score_spans.push(Span::styled(
+            padded_score,
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        ));
 
-        // Add separator (except for last)
-        if i < links.len() - 1 {
-            spans.push(Span::styled(" - ", Style::default().fg(Color::DarkGray)));
-            score_spans.push(Span::styled("     ", Style::default()));
-        }
-    }
-
-    // Create three-line display: words on top, link letters middle, scores bottom
-    let word_line = Line::from(spans);
-
-    // Build link indicator line
-    let mut link_spans = Vec::new();
-    for (i, link) in links.iter().enumerate() {
-        let color_style = link_color_style(link.link_color);
-
-        // Show the connecting letter
+        // Add link indicator
         let connecting_char = if i == 0 {
-            // First word - show both ends
             format!("{} {}", link.left_letter, link.right_letter)
         } else {
             match link.placement {
@@ -161,21 +153,33 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, scroll_x: u16
                 crate::game::Placement::Right => link.left_letter.to_string(),
             }
         };
-
+        // Right-align the link letter under the word
+        let padded_link = format!("{connecting_char:>word_width$}");
         link_spans.push(Span::styled(
-            format!("  {connecting_char}  "),
+            padded_link,
             color_style.add_modifier(Modifier::BOLD),
         ));
 
+        // Add separator (except for last)
         if i < links.len() - 1 {
-            link_spans.push(Span::styled("     ", Style::default()));
+            word_spans.push(Span::styled(" - ", Style::default().fg(Color::DarkGray)));
+            score_spans.push(Span::styled("   ", Style::default()));
+            link_spans.push(Span::styled("   ", Style::default()));
         }
     }
 
+    // Create three-line display: words on top, link letters middle, scores bottom
+    let word_line = Line::from(word_spans);
     let link_line = Line::from(link_spans);
     let score_line = Line::from(score_spans);
 
-    let chain_text = Text::from(vec![word_line, Line::from(""), link_line, Line::from(""), score_line]);
+    let chain_text = Text::from(vec![
+        word_line,
+        Line::from(""),
+        link_line,
+        Line::from(""),
+        score_line,
+    ]);
 
     let chain_para = Paragraph::new(chain_text)
         .block(Block::default().borders(Borders::ALL).title(" Chain "))
@@ -225,13 +229,13 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
     // Right placement: word's FIRST letter matches chain's RIGHT letter
     let mut spans = Vec::new();
     spans.push(Span::raw(" "));
-    
+
     if !input_buffer.is_empty() {
         let first_char = input_buffer.chars().next().unwrap().to_ascii_uppercase();
         let last_char = input_buffer.chars().last().unwrap().to_ascii_uppercase();
-        let matches_left = last_char == left_letter;  // Last letter matches left
-        let matches_right = first_char == right_letter;  // First letter matches right
-        
+        let matches_left = last_char == left_letter; // Last letter matches left
+        let matches_right = first_char == right_letter; // First letter matches right
+
         if matches_left || matches_right {
             let match_color = if matches_left && matches_right {
                 Color::Yellow // Both match (same letter on both ends)
@@ -240,27 +244,33 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
             } else {
                 Color::Magenta // Matches right
             };
-            
+
             // Highlight the relevant character
             if matches_left && matches_right {
                 // Both match - highlight first and last
                 if input_buffer.len() == 1 {
                     spans.push(Span::styled(
                         first_char.to_string(),
-                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(match_color)
+                            .add_modifier(Modifier::BOLD),
                     ));
                 } else {
                     spans.push(Span::styled(
                         first_char.to_string(),
-                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(match_color)
+                            .add_modifier(Modifier::BOLD),
                     ));
                     spans.push(Span::styled(
-                        &input_buffer[1..input_buffer.len()-1],
+                        &input_buffer[1..input_buffer.len() - 1],
                         input_style,
                     ));
                     spans.push(Span::styled(
                         last_char.to_string(),
-                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(match_color)
+                            .add_modifier(Modifier::BOLD),
                     ));
                 }
             } else if matches_left {
@@ -268,53 +278,54 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
                 if input_buffer.len() == 1 {
                     spans.push(Span::styled(
                         first_char.to_string(),
-                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(match_color)
+                            .add_modifier(Modifier::BOLD),
                     ));
                 } else {
                     spans.push(Span::styled(
-                        &input_buffer[..input_buffer.len()-1],
+                        &input_buffer[..input_buffer.len() - 1],
                         input_style,
                     ));
                     spans.push(Span::styled(
                         last_char.to_string(),
-                        Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                        Style::default()
+                            .fg(match_color)
+                            .add_modifier(Modifier::BOLD),
                     ));
                 }
             } else {
                 // Highlight first character for right match
                 spans.push(Span::styled(
                     first_char.to_string(),
-                    Style::default().fg(match_color).add_modifier(Modifier::BOLD),
+                    Style::default()
+                        .fg(match_color)
+                        .add_modifier(Modifier::BOLD),
                 ));
                 if input_buffer.len() > 1 {
-                    spans.push(Span::styled(
-                        &input_buffer[1..],
-                        input_style,
-                    ));
+                    spans.push(Span::styled(&input_buffer[1..], input_style));
                 }
             }
         } else {
             spans.push(Span::styled(input_buffer, input_style));
         }
     }
-    
+
     spans.push(Span::styled("_", Style::default().fg(Color::DarkGray)));
 
-    let input_para = Paragraph::new(Line::from(spans))
-        .style(input_style)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Input ")
-                .border_style(input_style),
-        );
+    let input_para = Paragraph::new(Line::from(spans)).style(input_style).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(" Input ")
+            .border_style(input_style),
+    );
 
     f.render_widget(input_para, area);
 }
 
 fn render_footer(f: &mut Frame, area: Rect) {
     let footer = Paragraph::new(
-        " Enter: Submit  |  Tab: Hint  |  Ctrl+H: Help  |  Ctrl+S: Stats  |  Ctrl+R: Restart  |  ESC: Quit ",
+        " Enter: Submit  |  Tab: Hint  |  Ctrl+L: Left Shift  |  Ctrl+H: Help  |  Ctrl+S: Stats  |  Ctrl+R: Restart  |  ESC: Quit ",
     )
     .style(Style::default().fg(Color::DarkGray))
     .alignment(Alignment::Center)
@@ -339,6 +350,7 @@ fn render_help(f: &mut Frame, area: Rect) {
         Line::from("  Enter         Submit your word"),
         Line::from("  Tab           Show hint (3 per game)"),
         Line::from("  Ctrl+H        Show this help"),
+        Line::from("  Ctrl+L        Left shift (use subsequent letter)"),
         Line::from("  Ctrl+Q        Quit game"),
         Line::from("  Ctrl+R        Restart current game"),
         Line::from("  Ctrl+S        Show statistics"),

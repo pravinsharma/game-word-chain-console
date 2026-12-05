@@ -2288,6 +2288,7 @@ further
 furthermore
 fury
 fuse
+fuss
 future
 fuzz
 gadget
@@ -3569,6 +3570,7 @@ nurture
 nut
 nutrition
 nutritional
+nutty
 oak
 oar
 oasis
@@ -4196,6 +4198,7 @@ purse
 pursue
 pursuit
 push
+puss
 put
 puzzle
 puzzles

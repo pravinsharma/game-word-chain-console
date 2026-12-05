@@ -38,8 +38,8 @@ pub struct Chain {
     links: Vec<ChainLink>,
     next_color: usize,
     // Left shift mechanism: allows using subsequent letters of leftmost word
-    left_shift_index: usize,      // Current position in leftmost word (0 = first letter)
-    total_left_shifts: usize,     // Total shifts across game for cost scaling
+    left_shift_index: usize, // Current position in leftmost word (0 = first letter)
+    total_left_shifts: usize, // Total shifts across game for cost scaling
 }
 
 impl Chain {
@@ -119,7 +119,12 @@ impl Chain {
         &self.links
     }
 
-    pub fn try_add(&mut self, word: String, placement: Placement, score: i32) -> Result<Placement, String> {
+    pub fn try_add(
+        &mut self,
+        word: String,
+        placement: Placement,
+        score: i32,
+    ) -> Result<(Placement, usize), String> {
         let left = self.left_letter();
         let right = self.right_letter();
 
@@ -167,16 +172,22 @@ impl Chain {
         let link = ChainLink::new(word_upper, actual_placement, self.next_color, score);
         self.next_color = (self.next_color + 1) % 16;
 
-        match actual_placement {
-            Placement::Left => self.links.insert(0, link),
-            Placement::Right => self.links.push(link),
-        }
+        let added_index = match actual_placement {
+            Placement::Left => {
+                self.links.insert(0, link);
+                0
+            }
+            Placement::Right => {
+                self.links.push(link);
+                self.links.len() - 1
+            }
+        };
 
-        Ok(actual_placement)
+        Ok((actual_placement, added_index))
     }
 
-    pub fn set_last_score(&mut self, score: i32) {
-        if let Some(link) = self.links.last_mut() {
+    pub fn set_score_at(&mut self, index: usize, score: i32) {
+        if let Some(link) = self.links.get_mut(index) {
             link.score = score;
         }
     }
@@ -223,7 +234,9 @@ mod tests {
         // CAT ends with T, so we need a word starting with T
         let result = chain.try_add("TOY".to_string(), Placement::Right, 10);
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), Placement::Right);
+        let (placement, idx) = result.unwrap();
+        assert_eq!(placement, Placement::Right);
+        assert_eq!(idx, 1); // Added at index 1 (right side)
         assert_eq!(chain.len(), 2);
         assert_eq!(chain.words(), vec!["CAT", "TOY"]);
         assert_eq!(chain.left_letter(), 'C');
@@ -236,7 +249,9 @@ mod tests {
         // TOY starts with T, so we need a word ending with T (placed on left)
         let result = chain.try_add("CAT".to_string(), Placement::Left, 10);
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), Placement::Left);
+        let (placement, idx) = result.unwrap();
+        assert_eq!(placement, Placement::Left);
+        assert_eq!(idx, 0); // Added at index 0 (left side)
         assert_eq!(chain.len(), 2);
         assert_eq!(chain.words(), vec!["CAT", "TOY"]);
         assert_eq!(chain.left_letter(), 'C');
@@ -246,23 +261,31 @@ mod tests {
     #[test]
     fn test_multiple_words_chain() {
         let mut chain = Chain::new("CAT".to_string());
-        
+
         // CAT -> TOY (right)
-        chain.try_add("TOY".to_string(), Placement::Right, 10).unwrap();
+        chain
+            .try_add("TOY".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["CAT", "TOY"]);
-        
+
         // TOY -> YAK (right)
-        chain.try_add("YAK".to_string(), Placement::Right, 10).unwrap();
+        chain
+            .try_add("YAK".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["CAT", "TOY", "YAK"]);
-        
+
         // YAK -> KITE (right)
-        chain.try_add("KITE".to_string(), Placement::Right, 10).unwrap();
+        chain
+            .try_add("KITE".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["CAT", "TOY", "YAK", "KITE"]);
-        
+
         // KITE -> EGG (right)
-        chain.try_add("EGG".to_string(), Placement::Right, 10).unwrap();
+        chain
+            .try_add("EGG".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["CAT", "TOY", "YAK", "KITE", "EGG"]);
-        
+
         assert_eq!(chain.len(), 5);
         assert_eq!(chain.left_letter(), 'C');
         assert_eq!(chain.right_letter(), 'G');
@@ -271,14 +294,18 @@ mod tests {
     #[test]
     fn test_alternating_placements() {
         let mut chain = Chain::new("CAT".to_string());
-        
+
         // Add to right (CAT ends with T, TOY starts with T)
-        chain.try_add("TOY".to_string(), Placement::Right, 10).unwrap();
+        chain
+            .try_add("TOY".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["CAT", "TOY"]);
         // Chain now: CAT-TOY, left=C, right=Y
-        
+
         // Add to left (need word ending with C)
-        chain.try_add("ARC".to_string(), Placement::Left, 10).unwrap();
+        chain
+            .try_add("ARC".to_string(), Placement::Left, 10)
+            .unwrap();
         assert_eq!(chain.words(), vec!["ARC", "CAT", "TOY"]);
         assert_eq!(chain.left_letter(), 'A');
         assert_eq!(chain.right_letter(), 'Y');
@@ -287,22 +314,26 @@ mod tests {
     #[test]
     fn test_error_duplicate_word() {
         let mut chain = Chain::new("XAX".to_string()); // Starts and ends with X
-        // Add MAX to right (starts with X)
-        chain.try_add("MAX".to_string(), Placement::Right, 10).unwrap();
+                                                       // Add MAX to right (starts with X)
+        chain
+            .try_add("MAX".to_string(), Placement::Right, 10)
+            .unwrap();
         // Chain: XAX-MAX, left=X, right=X (MAX ends with X)
-        
+
         // Try to add MAX again (already used) - chain right is X, MAX starts with M... wait
         // MAX ends with X, so it was valid for right. But MAX starts with M.
         // After adding, right = X. To add again to right, need word starting with X.
         // So MAX can't be added again to right.
-        
+
         // Let's use a word that starts and ends with same letter
         // Start with "ABA" (A...A)
         let mut chain2 = Chain::new("ABA".to_string());
         // Add "ANT" to right (starts with A)
-        chain2.try_add("ANT".to_string(), Placement::Right, 10).unwrap();
+        chain2
+            .try_add("ANT".to_string(), Placement::Right, 10)
+            .unwrap();
         // Chain: ABA-ANT, left=A, right=T
-        
+
         // Try to add ABA again to left (ABA ends with A, chain left is A)
         let result = chain2.try_add("ABA".to_string(), Placement::Left, 10);
         assert!(result.is_err());
@@ -331,16 +362,21 @@ mod tests {
         let result = chain.try_add("TOY".to_string(), Placement::Left, 10);
         // Should succeed but place on RIGHT
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), Placement::Right);
+        let (placement, idx) = result.unwrap();
+        assert_eq!(placement, Placement::Right);
+        assert_eq!(idx, 1); // Added at index 1 (right side)
         assert_eq!(chain.words(), vec!["CAT", "TOY"]);
     }
 
     #[test]
     fn test_same_letter_both_ends() {
         let mut chain = Chain::new("ABA".to_string()); // Starts with A, ends with A
-        // Both ends are A, so a word starting with A could go either way
+                                                       // Both ends are A, so a word starting with A could go either way
         let result = chain.try_add("ANT".to_string(), Placement::Left, 10);
         assert!(result.is_ok());
+        let (_, idx) = result.unwrap();
+        // Could be Left (0) or Right (1) - random
+        assert!(idx == 0 || idx == 1);
     }
 
     #[test]
@@ -353,19 +389,23 @@ mod tests {
     #[test]
     fn test_score_stored() {
         let mut chain = Chain::new("CAT".to_string());
-        chain.try_add("TOY".to_string(), Placement::Right, 25).unwrap();
-        
+        chain
+            .try_add("TOY".to_string(), Placement::Right, 25)
+            .unwrap();
+
         let links = chain.links();
         let last_link = links.last().unwrap();
         assert_eq!(last_link.score, 25);
     }
 
     #[test]
-    fn test_set_last_score() {
+    fn test_set_score_at() {
         let mut chain = Chain::new("CAT".to_string());
-        chain.try_add("TOY".to_string(), Placement::Right, 0).unwrap();
-        chain.set_last_score(50);
-        
+        chain
+            .try_add("TOY".to_string(), Placement::Right, 0)
+            .unwrap();
+        chain.set_score_at(1, 50);
+
         let links = chain.links();
         let last_link = links.last().unwrap();
         assert_eq!(last_link.score, 50);
@@ -375,11 +415,15 @@ mod tests {
     fn test_last_added_index() {
         let mut chain = Chain::new("CAT".to_string());
         assert_eq!(chain.last_added_index(), Some(0));
-        
-        chain.try_add("TOY".to_string(), Placement::Right, 10).unwrap();
+
+        chain
+            .try_add("TOY".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.last_added_index(), Some(1));
-        
-        chain.try_add("YAK".to_string(), Placement::Right, 10).unwrap();
+
+        chain
+            .try_add("YAK".to_string(), Placement::Right, 10)
+            .unwrap();
         assert_eq!(chain.last_added_index(), Some(2));
     }
 
@@ -389,7 +433,7 @@ mod tests {
         // Initial left letter is V
         assert_eq!(chain.left_letter(), 'V');
         assert_eq!(chain.left_shift_cost(), 25);
-        
+
         // Shift to I (index 1)
         assert!(chain.can_shift_left());
         let new_letter = chain.shift_left().unwrap();
@@ -397,7 +441,7 @@ mod tests {
         assert_eq!(chain.left_letter(), 'I');
         assert_eq!(chain.left_shift_index, 1);
         assert_eq!(chain.total_left_shifts, 1);
-        
+
         // Shift to N (index 2)
         assert!(chain.can_shift_left());
         let new_letter = chain.shift_left().unwrap();
@@ -405,7 +449,7 @@ mod tests {
         assert_eq!(chain.left_letter(), 'N');
         assert_eq!(chain.left_shift_index, 2);
         assert_eq!(chain.total_left_shifts, 2);
-        
+
         // Shift to E (index 3)
         assert!(chain.can_shift_left());
         let new_letter = chain.shift_left().unwrap();
@@ -413,7 +457,7 @@ mod tests {
         assert_eq!(chain.left_letter(), 'E');
         assert_eq!(chain.left_shift_index, 3);
         assert_eq!(chain.total_left_shifts, 3);
-        
+
         // Cannot shift further (at last letter)
         assert!(!chain.can_shift_left());
         assert!(chain.shift_left().is_err());
@@ -424,17 +468,17 @@ mod tests {
         let mut chain = Chain::new("VINE".to_string());
         // First 5 shifts: 25 each
         assert_eq!(chain.left_shift_cost(), 25);
-        
+
         // Simulate 5 shifts
         chain.total_left_shifts = 5;
         // 6th shift: 25 * (4 + 1) / 4 = 25 * 5 / 4 = 31 (integer division)
         assert_eq!(chain.left_shift_cost(), 31);
-        
+
         // Simulate 10 shifts
         chain.total_left_shifts = 10;
         // 11th shift: 25 * (4 + 2) / 4 = 25 * 6 / 4 = 37
         assert_eq!(chain.left_shift_cost(), 37);
-        
+
         // Simulate 15 shifts
         chain.total_left_shifts = 15;
         // 16th shift: 25 * (4 + 3) / 4 = 25 * 7 / 4 = 43
