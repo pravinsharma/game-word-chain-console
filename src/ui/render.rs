@@ -24,6 +24,7 @@ pub struct RenderParams<'a> {
     pub input_buffer: &'a str,
     pub score_animation: Option<&'a ScoreAnimation>,
     pub chain_table_state: &'a mut TableState,
+    pub scorer: &'a crate::game::Scorer,
 }
 
 pub struct ScoreAnimation {
@@ -40,6 +41,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
     let scores = params.scores;
     let input_buffer = params.input_buffer;
     let chain_table_state = params.chain_table_state;
+    let scorer = params.scorer;
 
     // Main layout
     let chunks = Layout::default()
@@ -55,7 +57,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
         .split(size);
 
     render_header(f, game_state, chunks[0]);
-    render_chain(f, game_state, chunks[1], chain_table_state);
+    render_chain(f, game_state, chunks[1], chain_table_state, scorer);
     render_status(f, game_state, scores, chunks[2]);
     render_input(f, game_state, input_buffer, chunks[3]);
     render_errors(f, game_state, chunks[4]);
@@ -101,7 +103,7 @@ fn render_header(f: &mut Frame, game_state: &GameState, area: Rect) {
     f.render_widget(header, area);
 }
 
-fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: &mut TableState) {
+fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: &mut TableState, scorer: &crate::game::Scorer) {
     let chain = &game_state.chain;
     let links = chain.links();
 
@@ -114,7 +116,7 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: 
         return;
     }
 
-    // Build table rows - each word is a row with columns: Word | Link | Score
+    // Build table rows - each word is a row with columns: Word | Link | Side | Score | Calculation
     let rows: Vec<Row> = links
         .iter()
         .enumerate()
@@ -148,6 +150,13 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: 
                 }
             };
 
+            // Calculate score breakdown
+            let calc_text = if i > 0 {
+                scorer.score_breakdown(&link.word, chain, link.placement)
+            } else {
+                "START".to_string()
+            };
+
             // Banded row style - alternate background
             let row_style = if i % 2 == 0 {
                 Style::default().bg(Color::Rgb(30, 30, 40))
@@ -164,18 +173,21 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: 
                     .style(Style::default().fg(Color::DarkGray)),
                 Cell::from(score_text)
                     .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
+                Cell::from(calc_text)
+                    .style(Style::default().fg(Color::DarkGray)),
             ])
             .height(1)
             .style(row_style)
         })
         .collect();
 
-    // Create table with columns: Word | Link Letter | Placement | Score
+    // Create table with columns: Word | Link Letter | Placement | Score | Calculation
     let widths = [
         Constraint::Min(10),     // Word
         Constraint::Length(4),   // Link letter
         Constraint::Length(10),  // Placement
         Constraint::Length(8),   // Score
+        Constraint::Min(30),     // Calculation
     ];
 
     let table = Table::new(rows, widths)
@@ -192,6 +204,7 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: 
                 Cell::from("LINK").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
                 Cell::from("SIDE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
                 Cell::from("SCORE").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Cell::from("CALCULATION").style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
             ])
             .style(Style::default().fg(Color::White).bg(Color::Rgb(40, 40, 50)))
         )

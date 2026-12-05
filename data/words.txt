@@ -1245,6 +1245,7 @@ correspondent
 corridor
 corrupt
 corruption
+cosmic
 cost
 costly
 costume
@@ -1731,11 +1732,12 @@ dying
 dynamic
 dynamite
 dynasty
-e-mail
+email
 each
 eager
 eagle
 ear
+eerie
 earl
 early
 earn
@@ -1908,6 +1910,7 @@ equivalent
 era
 eradicate
 erase
+eraser
 erect
 erode
 erosion
@@ -3158,7 +3161,9 @@ loose
 loosen
 lord
 lose
+loser
 loss
+lossless
 lost
 lot
 lotion
@@ -3508,6 +3513,7 @@ neat
 necessarily
 necessary
 neck
+nectar
 need
 needle
 negative
@@ -4064,6 +4070,7 @@ practical
 practice
 practitioner
 praise
+pram
 prank
 pray
 prayer
@@ -4431,6 +4438,8 @@ renal
 render
 renew
 renewable
+renovate
+renovation
 rent
 rental
 reopen
@@ -4489,6 +4498,7 @@ response
 responsibility
 responsible
 rest
+restart
 restaurant
 restless
 restore
@@ -4573,6 +4583,7 @@ romantic
 roof
 rookie
 room
+rooster
 root
 rope
 rose
@@ -4660,6 +4671,7 @@ savor
 saw
 say
 scale
+scam
 scan
 scandal
 scanner
@@ -5350,6 +5362,7 @@ term
 terminal
 terminate
 terminology
+termite
 terms
 terrace
 terrible
@@ -5587,6 +5600,7 @@ turf
 turkey
 turn
 turnover
+turquoise
 turtle
 tutor
 twelve
@@ -6006,6 +6020,7 @@ your
 yours
 yourself
 youth
+yoyo
 zebra
 zero
 zest

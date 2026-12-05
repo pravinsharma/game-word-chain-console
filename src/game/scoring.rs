@@ -90,6 +90,9 @@ impl Scorer {
         // Chain length bonuses
         score += self.chain_bonus(chain);
 
+        // Chain length penalties for short words
+        score += self.short_word_penalty(word, chain);
+
         // Alternating sides bonus
         score += self.alternating_bonus(chain, placement);
 
@@ -98,7 +101,25 @@ impl Scorer {
             score = score * 6 / 5;
         }
 
-        score
+        score.max(0)
+    }
+
+    fn short_word_penalty(&self, word: &str, chain: &crate::game::Chain) -> i32 {
+        let len = word.len();
+        let chain_len = chain.len();
+        
+        // After 12 words: 3-letter words get penalty
+        // After 20 words: 4-letter words get penalty  
+        // After 30 words: 5-letter words get penalty
+        if len == 3 && chain_len >= 12 {
+            -8 // Heavy penalty for 3-letter words
+        } else if len == 4 && chain_len >= 20 {
+            -6 // Penalty for 4-letter words
+        } else if len == 5 && chain_len >= 30 {
+            -4 // Penalty for 5-letter words
+        } else {
+            0
+        }
     }
 
     fn base_score(&self, word: &str) -> i32 {
@@ -162,6 +183,83 @@ impl Scorer {
         } else {
             0
         }
+    }
+
+    pub fn score_breakdown(
+        &self,
+        word: &str,
+        chain: &crate::game::Chain,
+        placement: crate::game::Placement,
+    ) -> String {
+        let mut parts = Vec::new();
+        let len = word.len();
+        let chain_len = chain.len();
+
+        // Base score
+        let base = self.base_score(word);
+        if base != 0 {
+            parts.push(format!("Base({len}):{base}"));
+        }
+
+        // Uncommon letters
+        let uncommon = self.uncommon_letter_bonus(word);
+        if uncommon != 0 {
+            parts.push(format!("Uncommon:+{uncommon}"));
+        }
+
+        // Rare combos
+        let rare = self.rare_combo_bonus(word);
+        if rare != 0 {
+            parts.push(format!("Rare:+{rare}"));
+        }
+
+        // Vowel heavy
+        let vowel = self.vowel_heavy_bonus(word);
+        if vowel != 0 {
+            parts.push(format!("Vowel:+{vowel}"));
+        }
+
+        // Consonant clusters
+        let cluster = self.consonant_cluster_bonus(word);
+        if cluster != 0 {
+            parts.push(format!("Cluster:+{cluster}"));
+        }
+
+        // Chain bonus
+        let chain_bonus = self.chain_bonus(chain);
+        if chain_bonus != 0 {
+            parts.push(format!("Chain({chain_len}):+{chain_bonus}"));
+        }
+
+        // Short word penalty
+        let penalty = self.short_word_penalty(word, chain);
+        if penalty != 0 {
+            parts.push(format!("Penalty:{penalty}"));
+        }
+
+        // Alternating bonus
+        let alt = self.alternating_bonus(chain, placement);
+        if alt != 0 {
+            parts.push(format!("Alt:+{alt}"));
+        }
+
+        // Left multiplier
+        let mut total: i32 = parts.iter().filter_map(|p| {
+            if p.starts_with("Base") || p.starts_with("Uncommon") || p.starts_with("Rare") 
+                || p.starts_with("Vowel") || p.starts_with("Cluster") || p.starts_with("Chain")
+                || p.starts_with("Penalty") || p.starts_with("Alt") {
+                p.split(':').nth(1)?.parse::<i32>().ok()
+            } else {
+                None
+            }
+        }).sum();
+        
+        if placement == crate::game::Placement::Left {
+            total = total * 6 / 5;
+            parts.push("Left×1.2".to_string());
+        }
+
+        format!("{} = {}", parts.join(" + "), total.max(0))
     }
 
     fn chain_bonus(&self, chain: &crate::game::Chain) -> i32 {

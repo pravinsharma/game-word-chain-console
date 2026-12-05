@@ -108,6 +108,7 @@ impl App {
                         input_buffer: &self.input_buffer,
                         score_animation: self.score_animation.as_ref(),
                         chain_table_state: &mut self.chain_table_state,
+                        scorer: &self.scorer,
                     },
                 )
             })?;
@@ -138,14 +139,24 @@ impl App {
     }
 
     fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent) {
-        // Only handle mouse move and down events for hover highlighting
         match mouse.kind {
-            MouseEventKind::Moved | MouseEventKind::Down(crossterm::event::MouseButton::Left) => {
-                // The table is in chunks[1] - we need to check if mouse is over the table area
-                // For simplicity, we'll calculate row based on mouse Y position
-                // Table starts at row 3 (header=3, then chain area starts)
-                // Each row is 1 line height
-                let table_start_y = 4; // header(3) + border(1)
+            // Mouse wheel for scrolling the table
+            MouseEventKind::ScrollUp => {
+                let selected = self.chain_table_state.selected().unwrap_or(0);
+                if selected > 0 {
+                    self.chain_table_state.select(Some(selected - 1));
+                }
+            }
+            MouseEventKind::ScrollDown => {
+                let chain_len = self.game_state.chain.len();
+                let selected = self.chain_table_state.selected().unwrap_or(0);
+                if selected + 1 < chain_len {
+                    self.chain_table_state.select(Some(selected + 1));
+                }
+            }
+            // Mouse move for hover highlighting (no scrolling)
+            MouseEventKind::Moved => {
+                let table_start_y = 4;
                 let row = mouse.row.saturating_sub(table_start_y);
                 let chain_len = self.game_state.chain.len();
                 
@@ -225,6 +236,19 @@ impl App {
             KeyCode::Right => {
                 self.chain_scroll_x = self.chain_scroll_x.saturating_add(2);
             }
+            KeyCode::Up => {
+                let selected = self.chain_table_state.selected().unwrap_or(0);
+                if selected > 0 {
+                    self.chain_table_state.select(Some(selected - 1));
+                }
+            }
+            KeyCode::Down => {
+                let chain_len = self.game_state.chain.len();
+                let selected = self.chain_table_state.selected().unwrap_or(0);
+                if selected + 1 < chain_len {
+                    self.chain_table_state.select(Some(selected + 1));
+                }
+            }
             _ => {}
         }
         Ok(false)
@@ -248,6 +272,9 @@ impl App {
 
                 // Track the last added word index for auto-scroll
                 self.last_added_index = Some(added_index);
+                
+                // Auto-scroll table to newly added word
+                self.chain_table_state.select(Some(added_index));
 
                 // Start score animation
                 self.score_animation = Some(ScoreAnimation {
