@@ -115,7 +115,7 @@ impl GameState {
             Placement::Left
         } else {
             return Err(format!(
-                "Word must end with '{left}' (left) or start with '{right}' (right)"
+                "Rejected: '{upper}' does not match left '{left}' (needs last letter {left}) or right '{right}' (needs first letter {right})"
             ));
         };
 

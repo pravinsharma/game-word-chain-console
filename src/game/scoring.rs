@@ -93,6 +93,11 @@ impl Scorer {
         // Alternating sides bonus
         score += self.alternating_bonus(chain, placement);
 
+        // Left placement multiplier (1.2x = 6/5)
+        if placement == crate::game::Placement::Left {
+            score = score * 6 / 5;
+        }
+
         score
     }
 

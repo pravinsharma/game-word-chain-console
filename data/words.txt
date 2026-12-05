@@ -1885,6 +1885,8 @@ entirely
 entitle
 entity
 entrance
+entrepreneur
+entrepreneurship
 entry
 envelope
 environment
@@ -2446,6 +2448,7 @@ group
 grow
 growing
 growth
+grunge
 grunt
 guarantee
 guard
@@ -3022,6 +3025,7 @@ latent
 later
 latest
 latin
+latitude
 latter
 laugh
 laughter
@@ -3046,7 +3050,9 @@ lean
 learn
 learned
 learning
+leap
 lease
+leash
 least
 leather
 leave
@@ -3058,6 +3064,8 @@ legal
 legend
 legendary
 legislation
+legislative
+legislature
 legitimate
 leisure
 lemon
@@ -3137,8 +3145,9 @@ logic
 logical
 lonely
 long
-long-term
+longetivity
 longer
+longitude
 look
 loom
 loon
@@ -3881,6 +3890,7 @@ person
 personal
 personality
 personally
+personification
 personnel
 perspective
 persuade
@@ -4177,6 +4187,8 @@ provision
 provoke
 prudent
 prune
+pseudo
+pseudonym
 psychiatric
 psychiatrist
 psychological
@@ -4272,6 +4284,7 @@ ramp
 ranch
 random
 range
+ranger
 rank
 ranks
 rapid
@@ -4499,6 +4512,8 @@ revive
 revoke
 revolt
 revolution
+revolve
+revolver
 reward
 rhetoric
 rheumatism
@@ -4508,6 +4523,7 @@ rib
 ribbon
 rice
 rich
+ricochet
 rid
 ride
 rider
@@ -5276,6 +5292,7 @@ tangible
 tangle
 tank
 tanks
+tantrum
 tap
 tape
 target

@@ -46,6 +46,7 @@ pub fn render(f: &mut Frame, params: RenderParams) {
             Constraint::Min(10),   // Chain display
             Constraint::Length(3), // Status
             Constraint::Length(3), // Input
+            Constraint::Length(3), // Error messages
             Constraint::Length(3), // Footer
         ])
         .split(size);
@@ -54,7 +55,8 @@ pub fn render(f: &mut Frame, params: RenderParams) {
     render_chain(f, game_state, chunks[1]);
     render_status(f, game_state, scores, chunks[2]);
     render_input(f, game_state, input_buffer, chunks[3]);
-    render_footer(f, chunks[4]);
+    render_errors(f, game_state, chunks[4]);
+    render_footer(f, game_state, chunks[5]);
 
     if show_help {
         render_help(f, size);
@@ -321,9 +323,32 @@ fn render_input(f: &mut Frame, game_state: &GameState, input_buffer: &str, area:
     f.render_widget(input_para, area);
 }
 
-fn render_footer(f: &mut Frame, area: Rect) {
+fn render_errors(f: &mut Frame, game_state: &GameState, area: Rect) {
+    let errors = &game_state.errors;
+    if errors.is_empty() {
+        return;
+    }
+    
+    let error_text = errors.last().unwrap_or(&String::new()).clone();
+    let error_para = Paragraph::new(error_text)
+        .style(Style::default().fg(Color::Red))
+        .alignment(Alignment::Center)
+        .block(Block::default().borders(Borders::ALL).title(" Message ").border_style(Style::default().fg(Color::Red)));
+    
+    f.render_widget(error_para, area);
+}
+
+fn render_footer(f: &mut Frame, game_state: &GameState, area: Rect) {
+    let shift_cost = game_state.chain.left_shift_cost();
+    let can_shift = game_state.chain.can_shift_left();
+    let shift_text = if can_shift {
+        format!("Ctrl+L: Left Shift (cost: {shift_cost})")
+    } else {
+        "Ctrl+L: Left Shift (max reached)".to_string()
+    };
+    
     let footer = Paragraph::new(
-        " Enter: Submit  |  Tab: Hint  |  Ctrl+L: Left Shift  |  Ctrl+H: Help  |  Ctrl+S: Stats  |  Ctrl+R: Restart  |  ESC: Quit ",
+        format!(" Enter: Submit  |  Tab: Hint  |  {shift_text}  |  Ctrl+H: Help  |  Ctrl+S: Stats  |  Ctrl+R: Restart  |  ESC: Quit ")
     )
     .style(Style::default().fg(Color::DarkGray))
     .alignment(Alignment::Center)

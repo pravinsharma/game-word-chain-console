@@ -77,12 +77,12 @@ impl Chain {
     }
 
     pub fn left_shift_cost(&self) -> i32 {
-        // Base cost 25, increases by 50% (rounded down) every 5 shifts
-        // Formula: 25 * (1 + 0.5 * (total_shifts / 5)) = 25 * (2 + total_shifts / 5) / 2
-        // Using integer arithmetic: 25 * (4 + total_shifts / 5) / 4
-        let base = 25;
-        let shift_group = self.total_left_shifts / 5;
-        base * (4 + shift_group as i32) / 4
+        // Base cost 1000, multiplier of 3x every 2 shifts
+        // Formula: 1000 * 3^(total_shifts / 2)
+        let base = 1000;
+        let multiplier_exp = self.total_left_shifts / 2;
+        let multiplier = 3_i32.pow(multiplier_exp as u32);
+        base * multiplier
     }
 
     pub fn can_shift_left(&self) -> bool {
@@ -432,7 +432,7 @@ mod tests {
         let mut chain = Chain::new("VINE".to_string());
         // Initial left letter is V
         assert_eq!(chain.left_letter(), 'V');
-        assert_eq!(chain.left_shift_cost(), 25);
+        assert_eq!(chain.left_shift_cost(), 1000);
 
         // Shift to I (index 1)
         assert!(chain.can_shift_left());
@@ -441,6 +441,8 @@ mod tests {
         assert_eq!(chain.left_letter(), 'I');
         assert_eq!(chain.left_shift_index, 1);
         assert_eq!(chain.total_left_shifts, 1);
+        // Cost stays 1000 for first 2 shifts
+        assert_eq!(chain.left_shift_cost(), 1000);
 
         // Shift to N (index 2)
         assert!(chain.can_shift_left());
@@ -449,6 +451,8 @@ mod tests {
         assert_eq!(chain.left_letter(), 'N');
         assert_eq!(chain.left_shift_index, 2);
         assert_eq!(chain.total_left_shifts, 2);
+        // Cost becomes 3000 (3x) after 2 shifts
+        assert_eq!(chain.left_shift_cost(), 3000);
 
         // Shift to E (index 3)
         assert!(chain.can_shift_left());
@@ -457,6 +461,8 @@ mod tests {
         assert_eq!(chain.left_letter(), 'E');
         assert_eq!(chain.left_shift_index, 3);
         assert_eq!(chain.total_left_shifts, 3);
+        // Cost stays 3000 for shifts 2-3
+        assert_eq!(chain.left_shift_cost(), 3000);
 
         // Cannot shift further (at last letter)
         assert!(!chain.can_shift_left());
@@ -466,22 +472,22 @@ mod tests {
     #[test]
     fn test_left_shift_cost_scaling() {
         let mut chain = Chain::new("VINE".to_string());
-        // First 5 shifts: 25 each
-        assert_eq!(chain.left_shift_cost(), 25);
+        // First 2 shifts: 1000 each
+        assert_eq!(chain.left_shift_cost(), 1000);
 
-        // Simulate 5 shifts
-        chain.total_left_shifts = 5;
-        // 6th shift: 25 * (4 + 1) / 4 = 25 * 5 / 4 = 31 (integer division)
-        assert_eq!(chain.left_shift_cost(), 31);
+        // Simulate 2 shifts
+        chain.total_left_shifts = 2;
+        // 3rd shift: 1000 * 3^1 = 3000
+        assert_eq!(chain.left_shift_cost(), 3000);
 
-        // Simulate 10 shifts
-        chain.total_left_shifts = 10;
-        // 11th shift: 25 * (4 + 2) / 4 = 25 * 6 / 4 = 37
-        assert_eq!(chain.left_shift_cost(), 37);
+        // Simulate 4 shifts
+        chain.total_left_shifts = 4;
+        // 5th shift: 1000 * 3^2 = 9000
+        assert_eq!(chain.left_shift_cost(), 9000);
 
-        // Simulate 15 shifts
-        chain.total_left_shifts = 15;
-        // 16th shift: 25 * (4 + 3) / 4 = 25 * 7 / 4 = 43
-        assert_eq!(chain.left_shift_cost(), 43);
+        // Simulate 6 shifts
+        chain.total_left_shifts = 6;
+        // 7th shift: 1000 * 3^3 = 27000
+        assert_eq!(chain.left_shift_cost(), 27000);
     }
 }
