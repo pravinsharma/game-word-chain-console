@@ -1462,7 +1462,7 @@ delve
 demand
 demise
 democracy
-Democrat
+democrat
 democratic
 demolish
 demonstrate
@@ -1563,6 +1563,7 @@ dine
 dining
 dinner
 dinosaur
+dip
 diploma
 diplomat
 direct
@@ -1740,6 +1741,7 @@ ease
 easel
 easily
 east
+easter
 eastern
 easy
 eat
@@ -3514,8 +3516,11 @@ newly
 news
 newspaper
 next
+nib
+nibble
 nice
 niche
+nick
 nickel
 niece
 night
@@ -3523,9 +3528,12 @@ nightmare
 nine
 nineteen
 ninth
+nip
+nipple
 noble
 nobody
 nod
+noir
 noise
 noisy
 nominal
@@ -3535,7 +3543,9 @@ nominee
 none
 nonetheless
 noodle
+nook
 noon
+noose
 nor
 normal
 normally
@@ -3734,6 +3744,7 @@ paint
 painter
 painting
 pair
+pal
 palace
 pale
 Palestinian
@@ -4174,6 +4185,7 @@ publish
 publisher
 pudding
 puddle
+puff
 pull
 pulp
 pulse
@@ -5387,6 +5399,7 @@ thunder
 thursday
 thus
 ticket
+tickle
 tidal
 tide
 tie
@@ -5504,6 +5517,7 @@ tribe
 tribunal
 tribute
 trick
+trickle
 tricky
 trigger
 trim
@@ -5937,18 +5951,23 @@ writer
 writing
 wrong
 wrote
+yak
 yangs
 yank
 yard
 yarn
+yatch
+yay
 yeah
 year
+yearn
 yell
 yellow
 yes
 yesterday
 yet
 yield
+yonder
 you
 young
 youngster
