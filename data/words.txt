@@ -473,7 +473,6 @@ basis
 basket
 basketball
 bass
-bastard
 batch
 bathroom
 bathtub
@@ -607,7 +606,6 @@ boil
 bold
 bolster
 bolt
-bomb
 bombing
 bond
 bone
@@ -995,7 +993,6 @@ coast
 coastal
 coat
 cobweb
-cocaine
 cocktail
 cocoa
 coconut
@@ -1732,12 +1729,10 @@ dying
 dynamic
 dynamite
 dynasty
-email
 each
 eager
 eagle
 ear
-eerie
 earl
 early
 earn
@@ -1775,6 +1770,7 @@ education
 educational
 educator
 eel
+eerie
 effect
 effective
 effectively
@@ -1811,6 +1807,7 @@ eliminate
 elite
 else
 elsewhere
+email
 embargo
 embark
 embarrass
@@ -1917,7 +1914,6 @@ erosion
 error
 erupt
 escape
-escort
 especially
 essay
 essence
@@ -2539,7 +2535,6 @@ heel
 height
 heir
 helicopter
-hell
 hello
 helmet
 help
@@ -2555,7 +2550,6 @@ here
 heritage
 hero
 heroic
-heroin
 hers
 herself
 hesitate
@@ -2971,7 +2965,6 @@ kick
 kid
 kidnap
 kidney
-kill
 killer
 killing
 kilogram
@@ -3052,10 +3045,10 @@ leaf
 league
 leak
 lean
+leap
 learn
 learned
 learning
-leap
 lease
 leash
 least
@@ -3150,8 +3143,8 @@ logic
 logical
 lonely
 long
-longetivity
 longer
+longetivity
 longitude
 look
 loom
@@ -3469,7 +3462,6 @@ multicultural
 multiple
 multiply
 municipal
-murder
 muscle
 museum
 mushroom
@@ -3484,7 +3476,6 @@ myself
 mystery
 mystical
 myth
-n't
 nail
 naive
 naked
@@ -3552,7 +3543,6 @@ nine
 nineteen
 ninth
 nip
-nipple
 noble
 nobody
 nocturnal
@@ -3592,6 +3582,7 @@ novel
 november
 now
 nowhere
+n't
 nuclear
 nucleus
 nude
@@ -4780,7 +4771,6 @@ severe
 severity
 sew
 sewer
-sex
 sexual
 shade
 shadow
@@ -4812,7 +4802,6 @@ shine
 ship
 shipment
 shirt
-shit
 shiver
 shock
 shoe
@@ -4953,9 +4942,9 @@ snowball
 snowflake
 snowman
 snowy
-so-called
 soap
 sob
+so-called
 soccer
 social
 socialism
@@ -5029,7 +5018,6 @@ speed
 spell
 spend
 spending
-sperm
 sphere
 spice
 spider
@@ -5198,7 +5186,6 @@ sufficient
 sugar
 suggest
 suggestion
-suicide
 suit
 suitable
 suite
@@ -5370,7 +5357,6 @@ terrific
 territory
 terror
 terrorism
-terrorist
 test
 testament
 testify
@@ -5878,7 +5864,6 @@ web
 wedding
 wedge
 wednesday
-weed
 week
 weekend
 weekly
