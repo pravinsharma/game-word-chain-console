@@ -195,8 +195,7 @@ fn render_chain(f: &mut Frame, game_state: &GameState, area: Rect, table_state: 
             ])
             .style(Style::default().fg(Color::White).bg(Color::Rgb(40, 40, 50)))
         )
-        .highlight_style(Style::default().bg(Color::Rgb(60, 60, 80)).add_modifier(Modifier::BOLD))
-        .highlight_symbol("► ");
+        .highlight_style(Style::default().bg(Color::Rgb(60, 60, 80)).add_modifier(Modifier::BOLD));
 
     f.render_stateful_widget(table, area, table_state);
 }
